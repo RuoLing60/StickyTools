@@ -1,0 +1,41 @@
+<UserControl x:Class="StickyTools.App.Controls.NoteImageObject"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False"
+             MouseLeftButtonDown="Body_MouseLeftButtonDown"
+             MouseMove="Body_MouseMove"
+             MouseLeftButtonUp="Body_MouseLeftButtonUp">
+    <Grid Background="Transparent">
+        <Border x:Name="Frame" BorderBrush="Transparent" BorderThickness="1.5"
+                Background="Transparent" SnapsToDevicePixels="True">
+            <Image x:Name="Picture" Stretch="Fill"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+        </Border>
+        <Grid x:Name="Handles" Visibility="Collapsed">
+            <Thumb Tag="0" Width="15" Height="15" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   Cursor="SizeNWSE" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="1" Width="15" Height="15" HorizontalAlignment="Right" VerticalAlignment="Top"
+                   Cursor="SizeNESW" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="2" Width="15" Height="15" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                   Cursor="SizeNESW" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="3" Width="15" Height="15" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                   Cursor="SizeNWSE" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="4" Width="10" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center"
+                   Cursor="SizeWE" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+            <Thumb Tag="5" Width="10" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center"
+                   Cursor="SizeWE" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+            <Thumb Tag="6" Width="28" Height="10" HorizontalAlignment="Center" VerticalAlignment="Top"
+                   Cursor="SizeNS" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+            <Thumb Tag="7" Width="28" Height="10" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                   Cursor="SizeNS" DragDelta="Handle_DragDelta" DragCompleted="Handle_DragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+        </Grid>
+    </Grid>
+</UserControl>

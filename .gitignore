@@ -1,0 +1,14 @@
+# Build outputs
+src/**/bin/
+src/**/obj/
+
+# Release output and personal data (never committed)
+dist/
+*.exe
+
+# Local database / test artifacts
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+docs/export-test.md

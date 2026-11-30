@@ -1,0 +1,64 @@
+<UserControl x:Class="StickyTools.App.Controls.CanvasImageItem"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="{Binding Width}" Height="{Binding Height}"
+             Focusable="False"
+             MouseLeftButtonDown="OnMouseLeftButtonDown"
+             MouseLeftButtonUp="OnMouseLeftButtonUp"
+             MouseMove="OnMouseMove"
+             MouseRightButtonDown="OnMouseRightButtonDown">
+    <Grid Background="Transparent">
+        <Border x:Name="CardBorder" Background="{DynamicResource CanvasBrush}"
+                BorderBrush="Transparent" BorderThickness="2" CornerRadius="10">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.15" Color="#3B2A1A" />
+            </Border.Effect>
+            <Grid Margin="3">
+                <Image Source="{Binding Preview}" Stretch="Fill"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="&#xE91B;" FontFamily="{StaticResource IconFont}" FontSize="28"
+                           Foreground="{DynamicResource InkMutedBrush}" HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Preview}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </Border>
+
+        <!-- eight resize zones: every corner and every edge -->
+        <Grid x:Name="ResizeLayer" Visibility="Collapsed">
+            <Thumb Tag="0" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   Cursor="SizeNWSE" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="1" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top"
+                   Cursor="SizeNESW" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="2" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                   Cursor="SizeNESW" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="3" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                   Cursor="SizeNWSE" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasHandleTemplate}" />
+            <Thumb Tag="4" Width="10" Height="26" HorizontalAlignment="Left" VerticalAlignment="Center"
+                   Cursor="SizeWE" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+            <Thumb Tag="5" Width="10" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center"
+                   Cursor="SizeWE" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+            <Thumb Tag="6" Width="26" Height="10" HorizontalAlignment="Center" VerticalAlignment="Top"
+                   Cursor="SizeNS" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+            <Thumb Tag="7" Width="26" Height="10" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                   Cursor="SizeNS" DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted"
+                   Template="{StaticResource CanvasEdgeHandleTemplate}" />
+        </Grid>
+    </Grid>
+</UserControl>

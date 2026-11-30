@@ -1,0 +1,313 @@
+<Window x:Class="StickyTools.App.Views.NoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="clr-namespace:StickyTools.App.Helpers"
+        xmlns:controls="clr-namespace:StickyTools.App.Controls"
+        Style="{StaticResource AppWindowStyle}"
+        Width="420" Height="400" MinWidth="200" MinHeight="190"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Title="便利貼"
+        Icon="pack://application:,,,/Assets/app.ico"
+        ShowInTaskbar="True"
+        helpers:WindowResizeBehavior.Enabled="True"
+        helpers:WindowResizeBehavior.Inset="10"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <DropShadowEffect x:Key="RootShadowEffect" Color="#3A2E20" BlurRadius="16" ShadowDepth="3"
+                          Direction="270" Opacity="0.20" RenderingBias="Performance" />
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBarStyle}" />
+    </Window.Resources>
+    <Grid Margin="0" Background="#01000000">
+        <Border x:Name="RootBorder" Margin="10"
+                Background="{DynamicResource NoteSurfaceBrush}"
+                BorderBrush="{DynamicResource NoteEdgeBrush}"
+                BorderThickness="1"
+                CornerRadius="14">
+            <Border.Effect>
+                <StaticResource ResourceKey="RootShadowEffect" />
+            </Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition x:Name="ToolbarRow" Height="40" />
+                    <RowDefinition Height="28" />
+                </Grid.RowDefinitions>
+
+                <!-- title bar: drag, editable title, +, table, menu, min, max, close -->
+                <Border x:Name="TitleBar" Grid.Row="0" Background="Transparent"
+                        CornerRadius="13,13,0,0" BorderBrush="{DynamicResource NoteDividerBrush}"
+                        BorderThickness="0,0,0,1"
+                        MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"
+                        ToolTip="拖曳移動便利貼">
+                    <Grid Margin="9,0,6,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="DragGlyph" Grid.Column="0" Text="⠿" FontSize="14"
+                                   Foreground="{DynamicResource InkMutedBrush}"
+                                   Opacity="0.7" VerticalAlignment="Center" />
+                        <Grid Grid.Column="1" Margin="5,0,5,0">
+                            <TextBox x:Name="TitleBox" Style="{StaticResource TitleEditStyle}"
+                                     FontSize="14" FontWeight="SemiBold"
+                                     TextChanged="TitleBox_TextChanged"
+                                     GotFocus="TitleBox_GotFocus"
+                                     LostFocus="TitleBox_LostFocus"
+                                     ToolTip="便利貼標題" />
+                        </Grid>
+                        <Button x:Name="NewNoteButton" Grid.Column="2" Style="{StaticResource TitleBarButtonStyle}"
+                                Width="30" Height="30" ToolTip="新增便利貼" Click="NewNoteButton_Click">
+                            <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE710;" FontSize="12" />
+                        </Button>
+                        <Button x:Name="TableButton" Grid.Column="3" Style="{StaticResource TitleBarButtonStyle}"
+                                Width="30" Height="30" ToolTip="插入表格" Click="TableButton_Click">
+                            <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE80A;" FontSize="13" />
+                        </Button>
+                        <Button x:Name="MoreButton" Grid.Column="4" Style="{StaticResource TitleBarButtonStyle}"
+                                Width="30" Height="30" ToolTip="更多選項" Click="MoreButton_Click">
+                            <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE712;" FontSize="14" />
+                        </Button>
+                        <Button x:Name="MinimizeNoteButton" Grid.Column="5" Style="{StaticResource TitleBarButtonStyle}"
+                                Width="30" Height="30" ToolTip="最小化到工作列" Click="MinimizeNoteButton_Click">
+                            <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE921;" FontSize="12" />
+                        </Button>
+                        <Button x:Name="MaximizeNoteButton" Grid.Column="6" Style="{StaticResource TitleBarButtonStyle}"
+                                Width="30" Height="30" ToolTip="最大化 / 還原" Click="MaximizeNoteButton_Click">
+                            <TextBlock x:Name="MaximizeNoteGlyph" Style="{StaticResource IconGlyphStyle}"
+                                       Text="&#xE922;" FontSize="12" />
+                        </Button>
+                        <Button x:Name="CloseNoteButton" Grid.Column="7" Style="{StaticResource CloseButtonStyle}"
+                                Width="30" Height="30" ToolTip="關閉（內容仍會保留）" Click="CloseButton_Click">
+                            <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE711;" FontSize="11" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- editor fills the note; formatting appears only on selection/right-click -->
+                <Grid Grid.Row="1" ClipToBounds="True">
+                    <RichTextBox x:Name="Editor" Margin="15,12,15,6"
+                                 UseLayoutRounding="True" SnapsToDevicePixels="True"
+                                 TextOptions.TextFormattingMode="Display"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 AllowDrop="True"
+                                 TextChanged="Editor_TextChanged"
+                                 SelectionChanged="Editor_SelectionChanged"
+                                 PreviewKeyDown="Editor_PreviewKeyDown"
+                                 PreviewMouseLeftButtonDown="Editor_PreviewMouseLeftButtonDown"
+                                 PreviewMouseMove="Editor_PreviewMouseMove"
+                                 PreviewMouseRightButtonDown="Editor_PreviewMouseRightButtonDown"
+                                 PreviewMouseRightButtonUp="Editor_PreviewMouseRightButtonUp"
+                                 ContextMenuOpening="Editor_ContextMenuOpening"
+                                 PreviewDragOver="Editor_PreviewDragOver"
+                                 Drop="Editor_Drop"
+                                 ScrollViewer.ScrollChanged="Editor_ScrollChanged" />
+
+                    <!-- floating objects (pictures, tables) live above the text and
+                         follow the editor's scroll offset -->
+                    <Canvas x:Name="ObjectLayer" Margin="15,22,15,6"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            ClipToBounds="True" Background="{x:Null}">
+                        <Canvas.RenderTransform>
+                            <TranslateTransform x:Name="ObjectOffset" />
+                        </Canvas.RenderTransform>
+                    </Canvas>
+                </Grid>
+
+                <!-- formatting bar; visibility is controlled only by the footer toggle -->
+                <Border x:Name="BottomToolbar" Grid.Row="2" Background="Transparent"
+                        BorderBrush="{DynamicResource NoteDividerBrush}" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                      Focusable="False">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Margin="8,0,8,0">
+                            <ToggleButton x:Name="BottomBoldButton" Style="{StaticResource ToolToggleStyle}"
+                                          Width="28" Height="26" Content="B" FontWeight="Bold" FontSize="14"
+                                          ToolTip="粗體 (Ctrl+B)" Click="BottomFormat_Click" Tag="Bold" />
+                            <ToggleButton x:Name="BottomItalicButton" Style="{StaticResource ToolToggleStyle}"
+                                          Width="28" Height="26" Content="I" FontStyle="Italic" FontSize="14"
+                                          ToolTip="斜體 (Ctrl+I)" Click="BottomFormat_Click" Tag="Italic" />
+                            <ToggleButton x:Name="BottomUnderlineButton" Style="{StaticResource ToolToggleStyle}"
+                                          Width="28" Height="26" ToolTip="底線 (Ctrl+U)"
+                                          Click="BottomFormat_Click" Tag="Underline">
+                                <ToggleButton.Content>
+                                    <TextBlock Text="U" FontSize="14" TextDecorations="Underline" />
+                                </ToggleButton.Content>
+                            </ToggleButton>
+                            <ToggleButton x:Name="BottomStrikeButton" Style="{StaticResource ToolToggleStyle}"
+                                          Width="28" Height="26" ToolTip="刪除線"
+                                          Click="BottomFormat_Click" Tag="Strike">
+                                <ToggleButton.Content>
+                                    <TextBlock Text="S" FontSize="14" TextDecorations="Strikethrough" />
+                                </ToggleButton.Content>
+                            </ToggleButton>
+                            <Border Width="1" Height="18" Background="{DynamicResource BorderBrush}" Margin="4,0" />
+                            <Button x:Name="BottomBulletButton" Style="{StaticResource ToolButtonStyle}" Width="28" Height="26"
+                                    ToolTip="項目符號" Click="BottomFormat_Click" Tag="Bullets">
+                                <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE8FD;" FontSize="12" />
+                            </Button>
+                            <Border Width="1" Height="18" Background="{DynamicResource BorderBrush}" Margin="4,0" />
+                            <TextBox x:Name="LineSpacingBox" Width="44" Height="26" FontSize="12.5"
+                                     Padding="2" MaxLength="5" TextAlignment="Center" VerticalContentAlignment="Center"
+                                     ToolTip="行距倍數（例如 1.2），輸入後按 Enter"
+                                     PreviewKeyDown="LineSpacingBox_PreviewKeyDown"
+                                     GotFocus="LineSpacingBox_GotFocus" />
+                            <Button x:Name="LineSpacingDownButton" Style="{StaticResource ToolButtonStyle}"
+                                    Width="22" Height="26" Padding="0" FontSize="13" Content="−"
+                                    ToolTip="縮小行距" Click="LineSpacingDownButton_Click" />
+                            <Button x:Name="LineSpacingUpButton" Style="{StaticResource ToolButtonStyle}"
+                                    Width="22" Height="26" Padding="0" FontSize="13" Content="+"
+                                    ToolTip="加大行距" Click="LineSpacingUpButton_Click" />
+                            <Border Width="1" Height="18" Background="{DynamicResource BorderBrush}" Margin="4,0" />
+                            <Button x:Name="BottomClearFormatButton" Style="{StaticResource ToolButtonStyle}"
+                                    Width="28" Height="26" ToolTip="清除選取文字的格式"
+                                    Click="ClearFormattingButton_Click">
+                                <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE894;" FontSize="12" />
+                            </Button>
+                            <Button x:Name="BottomYearButton" Style="{StaticResource ToolButtonStyle}" Width="28" Height="26"
+                                    ToolTip="民國／西元轉換（選取文字）" Click="YearConvert_Click">
+                                <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE787;" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Margin="4,0,8,0">
+                            <controls:OpacityBar x:Name="OpacitySlider" Width="88" Height="24" Margin="3,0,3,0"
+                                                 Value="0.96" Accent="{DynamicResource AccentBrush}"
+                                                 TrackBrush="{DynamicResource TrackBrush}"
+                                                 ToolTip="點擊或拖曳調整這個便利貼的透明度"
+                                                 ValueChanged="OpacitySlider_ValueChanged" />
+                            <TextBlock x:Name="OpacityText" Text="96%" FontSize="11" Width="34"
+                                       VerticalAlignment="Center"
+                                       TextAlignment="Center" Foreground="{DynamicResource InkMutedBrush}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="FooterBar" Grid.Row="3" Background="Transparent"
+                        BorderBrush="{DynamicResource NoteDividerBrush}"
+                        BorderThickness="0,1,0,0" CornerRadius="0,0,13,13">
+                    <Grid Margin="8,0,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton x:Name="ToolbarHideButton" Style="{StaticResource ToolToggleStyle}"
+                                      Width="24" Height="24" Padding="0" Margin="0,0,4,0"
+                                      Click="ToolbarHideButton_Click" ToolTip="隱藏工作列">
+                            <TextBlock x:Name="ToolbarHideGlyph" Style="{StaticResource IconGlyphStyle}"
+                                       Text="&#xE70D;" FontSize="12" />
+                        </ToggleButton>
+                        <TextBlock x:Name="StatusText" Grid.Column="1" Text="已儲存" FontSize="11"
+                                   Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center"
+                                   Margin="2,0,6,0" />
+                        <TextBlock x:Name="CountText" Grid.Column="2" Text="0 字" FontSize="11"
+                                   Foreground="{DynamicResource InkMutedBrush}" VerticalAlignment="Center"
+                                   Margin="0,0,4,0" />
+                        <ToggleButton x:Name="PinButton" Grid.Column="3" Style="{StaticResource ToolToggleStyle}"
+                                      Width="28" Height="24" Padding="0" ToolTip="固定在最上層"
+                                      Checked="PinButton_Checked" Unchecked="PinButton_Unchecked">
+                            <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE718;" FontSize="12" />
+                        </ToggleButton>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- floating format bar, shown only while text is selected -->
+        <Popup x:Name="FormatPopup" PlacementTarget="{Binding ElementName=Editor}"
+               Placement="Relative" AllowsTransparency="True" StaysOpen="True"
+               PopupAnimation="None" HorizontalOffset="8" VerticalOffset="0">
+            <Border x:Name="FormatPopupBorder" Background="{DynamicResource SurfaceAltBrush}"
+                    BorderBrush="{DynamicResource NoteEdgeBrush}"
+                    BorderThickness="1" CornerRadius="11" Padding="6">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.2" Color="#3B2A1A"
+                                      RenderingBias="Performance" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox x:Name="FontSizeBox" Width="48" Height="30" FontSize="13"
+                             Padding="0" MaxLength="4" TextAlignment="Center" VerticalContentAlignment="Center"
+                             ToolTip="字體大小（點一下、輸入數字後按 Enter）"
+                             PreviewKeyDown="FontSizeBox_PreviewKeyDown"
+                             GotFocus="FontSizeBox_GotFocus" />
+                    <Button x:Name="FontSizeDownButton" Style="{StaticResource ToolButtonStyle}"
+                            Width="24" Height="30" Padding="0" FontSize="14" Content="−"
+                            ToolTip="縮小字級" Click="FontSizeDownButton_Click" />
+                    <Button x:Name="FontSizeUpButton" Style="{StaticResource ToolButtonStyle}"
+                            Width="24" Height="30" Padding="0" FontSize="14" Content="+"
+                            ToolTip="放大字級" Click="FontSizeUpButton_Click" />
+                    <Border Width="1" Height="20" Background="{DynamicResource BorderBrush}" Margin="5,0" />
+                    <ToggleButton x:Name="BoldButton" Style="{StaticResource ToolToggleStyle}"
+                                  Width="32" Height="30" Content="B" FontWeight="Bold" FontSize="15"
+                                  ToolTip="粗體 (Ctrl+B)" Click="BoldButton_Click" />
+                    <ToggleButton x:Name="ItalicButton" Style="{StaticResource ToolToggleStyle}"
+                                  Width="32" Height="30" Content="I" FontStyle="Italic" FontSize="15"
+                                  ToolTip="斜體 (Ctrl+I)" Click="ItalicButton_Click" />
+                    <ToggleButton x:Name="UnderlineButton" Style="{StaticResource ToolToggleStyle}"
+                                  Width="32" Height="30" ToolTip="底線 (Ctrl+U)" Click="UnderlineButton_Click">
+                        <ToggleButton.Content>
+                            <TextBlock Text="U" FontSize="15" TextDecorations="Underline" />
+                        </ToggleButton.Content>
+                    </ToggleButton>
+                    <Button x:Name="StrikeButton" Style="{StaticResource ToolButtonStyle}"
+                            Width="32" Height="30" ToolTip="刪除線" Click="StrikeButton_Click">
+                        <TextBlock Text="S" FontSize="15" TextDecorations="Strikethrough" />
+                    </Button>
+                    <Border Width="1" Height="20" Background="{DynamicResource BorderBrush}" Margin="5,0" />
+                    <Button x:Name="TextColorButton" Style="{StaticResource ToolButtonStyle}" Width="32" Height="30"
+                            Content="A" FontWeight="Bold" FontSize="14" ToolTip="文字顏色"
+                            Click="TextColor_Click" />
+                    <Button x:Name="HighlightButton" Style="{StaticResource ToolButtonStyle}" Width="32" Height="30"
+                            Content="▮" FontSize="14" ToolTip="螢光標記" Click="Highlight_Click" />
+                    <Button x:Name="FormatYearButton" Style="{StaticResource ToolButtonStyle}"
+                            Width="32" Height="30" ToolTip="民國／西元轉換（選取文字）" Click="YearConvert_Click">
+                        <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE787;" FontSize="12" />
+                    </Button>
+                    <Button x:Name="ClearFormatButton" Style="{StaticResource ToolButtonStyle}"
+                            Width="32" Height="30" ToolTip="清除選取文字的格式" Click="ClearFormattingButton_Click">
+                        <TextBlock Style="{StaticResource IconGlyphStyle}" Text="&#xE894;" FontSize="12" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- 便利貼主題色：視窗內覆蓋層（跟控制台同一套做法）。
+             以前用 Popup 彈出視窗，程式跑久之後會「點了沒反應」，
+             改成視窗內面板就不會再被滑鼠事件關掉。 -->
+        <Grid x:Name="ThemeSheet" Visibility="Collapsed" Background="#40000000"
+              MouseLeftButtonDown="ThemeSheet_Backdrop_Click">
+            <Border Width="252" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource NoteSurfaceBrush}"
+                    BorderBrush="{DynamicResource NoteEdgeBrush}" BorderThickness="1"
+                    CornerRadius="14" Padding="10"
+                    MouseLeftButtonDown="ThemeSheet_Card_Click">
+                <Border.Effect>
+                    <StaticResource ResourceKey="RootShadowEffect" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="便利貼主題色" FontSize="12.5" Margin="4,0,0,8"
+                               Foreground="{DynamicResource InkMutedBrush}" />
+                    <WrapPanel x:Name="ThemeSwatchPanel" Width="230" />
+                    <Button Content="關閉" Height="28" Margin="2,10,2,0"
+                            Style="{StaticResource ToolButtonStyle}"
+                            Click="ThemeSheet_Close_Click" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
