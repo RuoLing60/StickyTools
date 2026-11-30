@@ -1,9 +1,27 @@
 # 交接文件：上班用小工具（StickyTools）
 
-- 文件日期：2026-10-28
-- 對應程式版本：**1.2.0**（`src/StickyTools.App/StickyTools.App.csproj` 的 `<Version>`）
+- 文件日期：2026-11-30（最後更新）
+- 對應程式版本：**1.4.4**（`src/StickyTools.App/StickyTools.App.csproj` 的 `<Version>`）
 - 專案根目錄：`D:\Users\Downloads\VS-Code\WorkApp\上班用小工具`
 - 本文件目的：讓完全沒有前情記憶的人（或模型）讀完就能接手修改、建置、驗證。
+
+---
+
+## 最近變更（1.3.4 → 1.4.4）
+
+| 版本 | 變更 | 檔案 |
+|---|---|---|
+| 1.4.4 | 更新換檔改成「舊 exe 改名 → 新 exe 搬入」，失敗會還原並把程式開回來；過程記在 `%TEMP%\StickyTools-update.log` | `App.xaml.cs`（`ApplyUpdate`） |
+| 1.4.4 | 「關於」頁的更新說明會去掉 Markdown 記號（`#`、`**`、清單改「•」） | `UpdateService.ShortNotes` |
+| 1.4.3 | 更新後自動清理 `%TEMP%\StickyTools-update` 的暫存 exe；下次啟動刪掉 `.old` | `UpdateService.CleanupStaged`、`App.TryDeleteOldExe` |
+| 1.4.2 | **最後修改時間只在真的編輯內文時更新**：關閉便利貼／結束程式不再蓋時間；換紙色也不算編輯 | `NoteDatabase.UpdateContent(touchUpdatedAt)`、`NoteWindow.Persist` |
+| 1.4.0 | 「關於」頁新增手動更新（檢查 → 下載 → 換檔 → 重開）；一天一次背景檢查並用系統匣氣球提示 | `Services/UpdateService.cs`、`AboutWindow` |
+| 1.4.0 | 發版自動化：推 `v*` 標籤由 GitHub Actions 建置並附上 exe | `.github/workflows/build-release.yml` |
+| 1.3.4 | 輸入法定位改掛視窗訊息（`WM_IME_STARTCOMPOSITION` 等），組字框不再跑到螢幕左上角 | `Helpers/ImeHelper.cs` |
+| 1.3.4 | 便利貼主題色改成**視窗內面板**，不再用 `Popup` | `NoteWindow.OpenThemeSheet` |
+| 1.3.3 | 新增健康記錄（每分鐘：控制代碼／GDI／USER／記憶體／CPU／便利貼數／畫布卡片數），系統匣可匯出 | `Services/HealthMonitor.cs` |
+
+> **健康記錄不可移除**，理由與用法見下方「關鍵注意事項」。
 
 ---
 
@@ -139,7 +157,7 @@
 
 依優先序：
 
-1. **搶救 `build.ps1` 的資料風險（最高優先）**
+1. ~~**搶救 `build.ps1` 的資料風險（最高優先）**~~ ✅ 已完成（1.3.3）
    檔案：`build.ps1`。目前 `Remove-Item dist\publish -Recurse -Force` 會**連 `dist\publish\上班用小工具.db`（使用者真實資料）一起刪掉**。已有兩次靠手動備份救回。
    要做：刪除前先把 `dist\publish\上班用小工具.db` 複製到 `dist\backup\<timestamp>.db`，或在腳本開頭偵測到 DB 就中止並提示。
 
@@ -179,9 +197,10 @@
 
 ## 已知問題
 
-1. **`build.ps1` 會刪掉使用者 DB**（見待辦 1）。這是目前最危險的坑。
+1. ~~**`build.ps1` 會刪掉使用者 DB**~~ ✅ 已修：建置前會先把 `dist\publish\上班用小工具.db` 複製到 `dist\backup\上班用小工具-<時間>.db`，備份失敗或大小不符就中止建置。**不要**把這段保護拿掉。
 2. **`%TEMP%\StickyTools-error.log`**：未處理例外會寫在這裡並跳 MessageBox。測試後務必檢查這個檔有沒有新記錄。
-3. **`Fill` 與 `Popup` 的歷史坑**：控制台主題面板曾經用 `Popup`（`StaysOpen`）實作，出現「關不掉／點第二次又打開」的 bug，最後改成視窗內覆蓋層 `ThemeSheet`。**不要把主題面板改回 `Popup`**。便利貼的色票仍然用 `Popup`（`PalettePopup.Show`，`StaysOpen=false`），因為那裡的按鈕不是 ToggleButton，沒有這個問題。
+3. **`Popup` 的歷史坑**：控制台主題面板與便利貼主題色都曾經用 `Popup`（`StaysOpen`）實作，出現「關不掉／點第二次又打開／點了沒反應」的 bug，現在**兩者都已改成視窗內覆蓋層**（`ConsoleWindow.ThemeSheet`、`NoteWindow.ThemeSheet`）。**不要把主題色面板改回 `Popup`**。
+   目前仍使用 `Popup` 的只有：便利貼**文字顏色**與**螢光標記**（`PalettePopup.Show`，從浮動格式列開啟）、表格插入面板、分頁拖曳的 ghost。這幾處若也出現「點了打不開」，優先懷疑資源耗盡（見健康記錄），而不是 Popup 本身。
 4. **`RichTextBox` 的 text container 例外**：在 `TextChanged` 當下讀取文件（列舉圖片、算字數）會丟「當文字容器正在變更時，無法呼叫方法」。現有寫法是延後到 `Dispatcher.BeginInvoke(..., DispatcherPriority.Background)`，**新增文件操作時要沿用它**。
 5. **圖片序列化**：任何要存進 `XamlPackage` 的圖片都必須是公開型別；剪貼簿來的 `BitmapFrameDecode` 會讓存檔丟例外。現在的解法是「圖片一律不進 XamlPackage，只存 `NoteObjects.Data`（PNG）」。**不要**再把剪貼簿圖片塞回 `FlowDocument`。
 6. **浮動層與文字是兩套座標**：`ObjectLayer` 用 `TranslateTransform`（`ObjectOffset`）跟隨 `Editor` 的捲動；物件座標是「文件座標」。新增物件或換算滑鼠位置時務必加／減 `Editor.HorizontalOffset`、`VerticalOffset`。
@@ -254,7 +273,10 @@
 | 全域樣式 | `src\StickyTools.App\Themes\Theme.xaml` |
 | DB schema／CRUD | `src\StickyTools.App\Data\NoteDatabase.cs` |
 | 設定鍵 | `src\StickyTools.App\Data\AppSettingsService.cs` |
-| 說明文件 | `README.md`（功能說明）、`docs\*.png`（舊版截圖） |
+| 版本檢查／下載／換檔 | `src\StickyTools.App\Services\UpdateService.cs`、`App.xaml.cs`（`ApplyUpdate`） |
+| 健康記錄 | `src\StickyTools.App\Services\HealthMonitor.cs`（log 在 `%LOCALAPPDATA%\StickyTools\logs`） |
+| 發版自動化 | `.github/workflows/build-release.yml`（推 `v*` 標籤就建置＋發佈） |
+| 說明文件 | `README.md`（對外說明）、`docs\console.png`、`docs\note.png`（目前版本截圖） |
 | 參考影片 | `D:\Users\Downloads\VS-Code\WorkApp\便利貼表格.mp4`、`便利貼更多選項.mp4` |
 
 ### 常用指令
