@@ -32,6 +32,7 @@ public static class HealthMonitor
     private static DateTime _lastCpuAt = DateTime.UtcNow;
     private static TimeSpan _lastCpu;
     private static string? _path;
+    private static int _lastPreviewBuilds;
 
     // 0 = GDI 物件，1 = USER 物件。兩者都有上限（每個行程約 10,000 個 USER 物件），
     // 用完之後就開不了新視窗——正好對應「調色面板點不開、輸入法組字框跑到左上角、
@@ -65,7 +66,7 @@ public static class HealthMonitor
             header.AppendLine($"作業系統：{Environment.OSVersion}");
             header.AppendLine($"CPU 邏輯核心：{Environment.ProcessorCount}");
             header.AppendLine($"行程 ID：{_process.Id}");
-            header.AppendLine("欄位：時間 | 控制代碼 | GDI | USER | 執行緒 | 工作集MB | 私用MB | CPU% | 開著的便利貼 | 畫布卡片 | 備註");
+            header.AppendLine("欄位：時間 | 控制代碼 | GDI | USER | 執行緒 | 工作集MB | 私用MB | CPU% | 開著的便利貼 | 畫布卡片 | 預覽重建/分 | 備註");
             header.AppendLine("（控制代碼 / USER 物件只會往上累積不會自己下降，破萬就是資源用光了）");
             Append(header.ToString());
 
@@ -138,8 +139,12 @@ public static class HealthMonitor
         try
         {
             var s = Read();
+            var builds = Controls.CanvasNoteItem.PreviewBuilds;
+            var rebuilds = builds - _lastPreviewBuilds;
+            _lastPreviewBuilds = builds;
+
             var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | {s.Handles} | {s.Gdi} | {s.User} | {s.Threads} | "
-                     + $"{s.WorkingSetMb:0.0} | {s.PrivateMb:0.0} | {s.CpuPercent:0.0} | {s.OpenNotes} | {s.CanvasCards} | {reason}"
+                     + $"{s.WorkingSetMb:0.0} | {s.PrivateMb:0.0} | {s.CpuPercent:0.0} | {s.OpenNotes} | {s.CanvasCards} | {rebuilds} | {reason}"
                      + Environment.NewLine;
             Append(line);
         }

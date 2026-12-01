@@ -10,6 +10,7 @@ using System.Windows.Documents;
 using System.Windows.Threading;
 using System.Windows.Media;
 using StickyTools.App.Helpers;
+using StickyTools.App.Services;
 using StickyTools.App.Models;
 using StickyTools.App.Views;
 
@@ -170,8 +171,41 @@ public partial class CanvasNoteItem : UserControl
     /// </summary>
     private const double PreviewTopInset = 10;
 
+    /// <summary>全域計數：每分鐘重建了幾次卡片預覽，健康記錄會讀它。</summary>
+    public static int PreviewBuilds;
+
+    /// <summary>單張卡片最近一分鐘的重建次數，用來偵測「預覽一直重建」的迴圈。</summary>
+    private int _rebuildsThisMinute;
+    private DateTime _rebuildWindowStart = DateTime.UtcNow;
+    private bool _rebuildLoopReported;
+
     private void RefreshPreview()
     {
+        // 健康記錄用：累計與單卡計數。
+        PreviewBuilds++;
+
+        var now = DateTime.UtcNow;
+        if (now - _rebuildWindowStart > TimeSpan.FromMinutes(1))
+        {
+            _rebuildWindowStart = now;
+            _rebuildsThisMinute = 0;
+            _rebuildLoopReported = false;
+        }
+
+        _rebuildsThisMinute++;
+
+        // 一張卡片一分鐘內重建超過 40 次，幾乎一定是迴圈（正常使用只有打字後幾次）。
+        // 先記錄一次，然後跳過重建，避免它把 CPU 與記憶體吃光。
+        if (_rebuildsThisMinute > 40)
+        {
+            if (!_rebuildLoopReported)
+            {
+                _rebuildLoopReported = true;
+                HealthMonitor.LogEvent($"預覽重建異常：便利貼 #{Note.Id} 一分鐘內重建 {_rebuildsThisMinute} 次，已暫停重建");
+            }
+            return;
+        }
+
         // Reuse the same document whenever possible: replacing PreviewBox.Document
         // forces the card's whole RichTextBox render tree to be rebuilt, which shows
         // up as a stutter when the console is resizing or several cards change.
