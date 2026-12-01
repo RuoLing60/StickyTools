@@ -1603,6 +1603,17 @@ public partial class ConsoleWindow : Window
     private void UpdateTabGhost()
     {
         if (_tabGhost is null) return;
+
+        // 滑鼠已經放開卻還在跑（例如在別的視窗放開、或滑鼠擷取被搶走），
+        // 這個 16ms 的計時器就會一直燒一個 CPU 核心並持續配置記憶體。
+        // 拖曳分頁的 ghost 只在按住滑鼠時有意義，所以放開就自己收掉。
+        if (Mouse.LeftButton != MouseButtonState.Pressed)
+        {
+            HideTabGhost();
+            HealthMonitor.LogEvent("分頁拖曳殘留：滑鼠已放開，自動停止 ghost 計時器");
+            return;
+        }
+
         if (!GetCursorPos(out var point)) return;
         var dpi = VisualTreeHelper.GetDpi(this);
         _tabGhost.HorizontalOffset = point.X / dpi.DpiScaleX - 24;

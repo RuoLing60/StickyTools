@@ -423,7 +423,10 @@ public static class RichTextHelper
                 paragraph.ClearValue(TextElement.FontStretchProperty);
                 paragraph.ClearValue(TextElement.FontSizeProperty);
                 paragraph.ClearValue(TextElement.FontFamilyProperty);
-                paragraph.ClearValue(TextElement.ForegroundProperty);
+                // 刻意不清除 Foreground：漸層紙的內文顏色是「依段落所在位置」決定的黑或白，
+                // 以前在這裡清掉會讓新的一行退回主題墨色，跟上一行看起來不同色
+                // （使用者回報的「第二次打開打字顏色不一樣」）。保留段落顏色也符合
+                // 「按 Enter 延續目前格式」的既有行為。
                 paragraph.ClearValue(TextElement.BackgroundProperty);
                 paragraph.FontSize = 14;
                 ApplyDefaultLineHeight(paragraph);
