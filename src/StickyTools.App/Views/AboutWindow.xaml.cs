@@ -9,6 +9,7 @@ namespace StickyTools.App.Views;
 public partial class AboutWindow : Window
 {
     private UpdateInfo? _available;
+    private bool _updating;
 
     public AboutWindow()
     {
@@ -93,6 +94,10 @@ public partial class AboutWindow : Window
     {
         if (_available is null) return;
 
+        // 一次只允許一個更新流程：連點不會再叫起第二個更新小幫手。
+        if (_updating) return;
+        _updating = true;
+
         CheckUpdateButton.IsEnabled = false;
         ApplyUpdateButton.IsEnabled = false;
         UpdateProgress.Visibility = Visibility.Visible;
@@ -128,6 +133,7 @@ public partial class AboutWindow : Window
             UpdateProgress.Visibility = Visibility.Collapsed;
             CheckUpdateButton.IsEnabled = true;
             ApplyUpdateButton.IsEnabled = true;
+            _updating = false;
         }
     }
 

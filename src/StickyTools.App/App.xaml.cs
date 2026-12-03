@@ -36,7 +36,8 @@ public partial class App : Application
         // 一定要放在單一實例檢查之前，否則會被 mutex 擋掉。
         if (e.Args.Length >= 2 && string.Equals(e.Args[0], "--apply-update", StringComparison.Ordinal))
         {
-            Shutdown(ApplyUpdate(e.Args[1]));
+            var parentPid = e.Args.Length >= 3 && int.TryParse(e.Args[2], out var pid) ? pid : 0;
+            Shutdown(ApplyUpdate(e.Args[1], parentPid));
             return;
         }
 
@@ -138,7 +139,7 @@ public partial class App : Application
     /// 等原本的行程結束，把暫存的新 exe 換上去，再重新啟動。
     /// 資料庫不經過這裡，所以便利貼不會受到影響。
     /// </summary>
-    private static int ApplyUpdate(string stagedExe)
+    private static int ApplyUpdate(string stagedExe, int parentPid)
     {
         var logPath = Path.Combine(Path.GetTempPath(), "StickyTools-update.log");
 
@@ -155,6 +156,22 @@ public partial class App : Application
             }
         }
 
+        // 同一時間只允許一個更新小幫手。連點「下載並更新」時，後面的直接結束，
+        // 才不會留下一堆進程互相等待、還占住 .old 檔案刪不掉。
+        try
+        {
+            _ = new Mutex(true, "StickyTools.Update.Helper.v1", out var ownsHelper);
+            if (!ownsHelper)
+            {
+                Note("已有另一個更新小幫手在處理，這次直接結束");
+                return 0;
+            }
+        }
+        catch
+        {
+            // 拿不到 mutex 就照常往下做（極少數權限問題）。
+        }
+
         try
         {
             Note($"開始換檔：exe={Environment.ProcessPath} staged={stagedExe}");
@@ -165,17 +182,29 @@ public partial class App : Application
                 return 1;
             }
 
-            var self = Process.GetCurrentProcess();
-            var name = self.ProcessName;
-
-            // 最多等 60 秒，讓主程式關乾淨。
-            for (var i = 0; i < 120; i++)
+            // 只等「叫我們起來的那個主程式」，不要用進程名稱比對。
+            // 以前用名稱比對，連點更新時會有好幾個小幫手互相等對方，全部卡住。
+            if (parentPid > 0)
             {
-                var stillRunning = Process.GetProcessesByName(name).Any(p => p.Id != self.Id);
-                if (!stillRunning) break;
-                Thread.Sleep(500);
+                try
+                {
+                    using var parent = Process.GetProcessById(parentPid);
+                    parent.WaitForExit(60000);
+                }
+                catch (ArgumentException)
+                {
+                    // 主程式已經結束。
+                }
+                catch
+                {
+                    Thread.Sleep(1500);
+                }
             }
-            Note("主程式已結束");
+            else
+            {
+                Thread.Sleep(1500);
+            }
+            Note($"主程式已結束（pid={parentPid}）");
 
             // Windows 不允許「覆蓋正在執行的 exe」，但允許把它改名。
             // 所以先把舊的搬成 .old、再把新的搬進來；任何一步失敗就搬回去，
@@ -327,7 +356,8 @@ public partial class App : Application
             // Logging is best-effort.
         }
 
-        MessageBox.Show("發生未預期的錯誤：\n\n" + e.Exception.Message, "上班用小工具",
+        MessageBox.Show("發生未預期的錯誤：\n\n" + e.Exception.GetType().Name + "\n" + e.Exception.Message,
+            "上班用小工具",
             MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;
     }

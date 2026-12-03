@@ -230,7 +230,9 @@ public static class UpdateService
         var exePath = Environment.ProcessPath
                       ?? throw new InvalidOperationException("找不到目前程式的位置。");
 
-        var startInfo = new ProcessStartInfo(exePath, $"--apply-update \"{stagedExe}\"")
+        // 把自己的 PID 傳給小幫手：它只等這一個行程結束，不會跟別的小幫手互等。
+        var startInfo = new ProcessStartInfo(exePath,
+            $"--apply-update \"{stagedExe}\" {Environment.ProcessId}")
         {
             UseShellExecute = false,
             WorkingDirectory = Path.GetDirectoryName(exePath) ?? Environment.CurrentDirectory
