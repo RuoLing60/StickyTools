@@ -94,9 +94,21 @@
                             <TextBlock x:Name="UpdateStatusText" Text="按「檢查更新」查看有沒有新版本。"
                                        FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"
                                        Foreground="{StaticResource InkBrush}" />
-                            <TextBlock x:Name="UpdateNotesText" Text="" FontSize="11.5" Margin="0,6,0,0"
-                                       TextWrapping="Wrap" Visibility="Collapsed"
-                                       Foreground="{StaticResource InkMutedBrush}" />
+                            <!-- 更新說明固定在 110px 高的框裡，內容太長就自己捲動，
+                                 不會把下面的「下載並更新」按鈕推出螢幕。 -->
+                            <Border x:Name="UpdateNotesBox" Margin="0,8,0,0" MaxHeight="110"
+                                    Visibility="Collapsed" CornerRadius="8"
+                                    Background="{StaticResource SurfaceBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                    Padding="8,6">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              Focusable="False">
+                                    <TextBlock x:Name="UpdateNotesText" Text="" FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{StaticResource InkMutedBrush}" />
+                                </ScrollViewer>
+                            </Border>
                             <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,10,0,0"
                                          Minimum="0" Maximum="100" Value="0" Visibility="Collapsed" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">

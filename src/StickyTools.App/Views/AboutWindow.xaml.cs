@@ -21,6 +21,7 @@ public partial class AboutWindow : Window
         // 啟動時背景檢查如果已經找到新版，這裡直接顯示，不用再按一次。
         if (UpdateService.LastKnownAvailable is { } known)
             ShowAvailable(known);
+
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -50,7 +51,7 @@ public partial class AboutWindow : Window
             {
                 _available = null;
                 ApplyUpdateButton.Visibility = Visibility.Collapsed;
-                UpdateNotesText.Visibility = Visibility.Collapsed;
+                UpdateNotesBox.Visibility = Visibility.Collapsed;
                 UpdateStatusText.Text = $"已是最新版本（{UpdateService.CurrentVersionText}）。";
                 UpdateService.LastKnownAvailable = null;
             }
@@ -82,11 +83,11 @@ public partial class AboutWindow : Window
         if (!string.IsNullOrWhiteSpace(info.ShortNotes))
         {
             UpdateNotesText.Text = info.ShortNotes;
-            UpdateNotesText.Visibility = Visibility.Visible;
+            UpdateNotesBox.Visibility = Visibility.Visible;
         }
         else
         {
-            UpdateNotesText.Visibility = Visibility.Collapsed;
+            UpdateNotesBox.Visibility = Visibility.Collapsed;
         }
     }
 
