@@ -53,6 +53,7 @@ public partial class CanvasNoteItem : UserControl
         };
         SizeChanged += (_, _) =>
         {
+            Diagnostics.CardSize++;
             UpdatePreviewPageWidth();
             RefreshObjectPreviews();
             QueueGradientTextContrast();
@@ -183,6 +184,7 @@ public partial class CanvasNoteItem : UserControl
     {
         // 健康記錄用：累計與單卡計數。
         PreviewBuilds++;
+        Diagnostics.PreviewBuild++;
 
         var now = DateTime.UtcNow;
         if (now - _rebuildWindowStart > TimeSpan.FromMinutes(1))

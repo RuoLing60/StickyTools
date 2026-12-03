@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
 using StickyTools.App.Models;
+using StickyTools.App.Services;
 
 namespace StickyTools.App.Helpers;
 
@@ -22,6 +23,8 @@ public static class GradientTextContrast
     {
         if (!palette.IsGradient || backgroundHost.ActualWidth < 1 || backgroundHost.ActualHeight < 1)
             return;
+
+        Diagnostics.GradientContrast++;
 
         foreach (var paragraph in EnumerateParagraphs(document))
         {

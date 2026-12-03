@@ -340,6 +340,7 @@ public partial class ConsoleWindow : Window
     private void UpdateCanvasExtent()
     {
         if (_tab is null || _updatingExtent) return;
+        Diagnostics.CanvasExtent++;
         _updatingExtent = true;
         try
         {
@@ -381,6 +382,7 @@ public partial class ConsoleWindow : Window
     private void SyncCanvasItems()
     {
         if (_tab is null || _suppressSync) return;
+        Diagnostics.CanvasSync++;
 
         // Explicitly unsubscribe old cards before detaching them from the visual
         // tree. Relying only on WPF's Unloaded event can leave a note's

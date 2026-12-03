@@ -144,9 +144,10 @@ public static class HealthMonitor
             _lastPreviewBuilds = builds;
 
             var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} | {s.Handles} | {s.Gdi} | {s.User} | {s.Threads} | "
-                     + $"{s.WorkingSetMb:0.0} | {s.PrivateMb:0.0} | {s.CpuPercent:0.0} | {s.OpenNotes} | {s.CanvasCards} | {rebuilds} | {reason}"
+                     + $"{s.WorkingSetMb:0.0} | {s.PrivateMb:0.0} | {s.CpuPercent:0.0} | {s.OpenNotes} | {s.CanvasCards} | {rebuilds} | {Diagnostics.Snapshot()} | {reason}"
                      + Environment.NewLine;
             Append(line);
+            Diagnostics.Reset();
         }
         catch (Exception ex)
         {
