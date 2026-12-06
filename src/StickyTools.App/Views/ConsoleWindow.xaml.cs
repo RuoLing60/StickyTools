@@ -685,10 +685,20 @@ public partial class ConsoleWindow : Window
     /// </summary>
     private void StyleConsoleMenu(ContextMenu menu)
     {
-        var surface = FindResource("SurfaceBrush");
-        var surfaceColor = surface is SolidColorBrush solid ? solid.Color : _theme.Chrome;
+        // 選單是浮在自己的 Popup 裡，DynamicResource 不一定找得到「視窗那一套」主題色：
+        // 深色主題時就會出現深色選單底 + 深色文字（看不清楚）。
+        // 這裡直接把同一套主題色灌進選單自己的 Resources，背景／文字／hover／分隔線
+        // 就一定會用同一組顏色，不再依賴繼承。
+        AppTheme.Apply(menu, AppTheme.ConsoleTheme(_theme));
+
+        var surface = (menu.TryFindResource("SurfaceBrush") as SolidColorBrush)
+                      ?? (FindResource("SurfaceBrush") as SolidColorBrush);
+        var surfaceColor = surface?.Color ?? _theme.Chrome;
         var ink = AppTheme.InkOn(surfaceColor);
         var inkBrush = AppTheme.Brush(ink);
+
+        menu.Foreground = inkBrush;
+        menu.Background = menu.TryFindResource("SurfaceBrush") as Brush ?? AppTheme.Brush(surfaceColor);
         // Theme-following elements: leave the menu's own resources (which resolve
         // to the themed SurfaceHoverBrush / BorderBrush via DynamicResource) and
         // do not override them.
