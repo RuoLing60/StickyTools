@@ -27,6 +27,18 @@ public static class Diagnostics
     /// <summary>漸層紙文字對比計算次數。</summary>
     public static int GradientContrast;
 
+    /// <summary>輸入法視窗訊息 hook 觸發次數。</summary>
+    public static int ImeHook;
+
+    /// <summary>輸入法組字視窗實際重新定位次數。</summary>
+    public static int ImePin;
+
+    /// <summary>便利貼內文 TextChanged 觸發次數。</summary>
+    public static int TextChanged;
+
+    /// <summary>便利貼重算頁面寬高次數。</summary>
+    public static int DocWidth;
+
     public static void Reset()
     {
         PreviewBuild = 0;
@@ -35,6 +47,10 @@ public static class Diagnostics
         CanvasExtent = 0;
         CanvasSync = 0;
         GradientContrast = 0;
+        ImeHook = 0;
+        ImePin = 0;
+        TextChanged = 0;
+        DocWidth = 0;
     }
 
     /// <summary>回傳一行「有名稱的計數」，只列出非零的項目。</summary>
@@ -48,6 +64,10 @@ public static class Diagnostics
         if (CanvasExtent > 0) text += $" 畫布尺寸={CanvasExtent}";
         if (CanvasSync > 0) text += $" 卡片重建={CanvasSync}";
         if (GradientContrast > 0) text += $" 漸層對比={GradientContrast}";
+        if (ImeHook > 0) text += $" IME訊息={ImeHook}";
+        if (ImePin > 0) text += $" IME定位={ImePin}";
+        if (TextChanged > 0) text += $" 文字變更={TextChanged}";
+        if (DocWidth > 0) text += $" 頁寬重算={DocWidth}";
 
         return text.Trim();
     }

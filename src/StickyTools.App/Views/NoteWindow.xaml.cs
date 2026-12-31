@@ -57,7 +57,17 @@ public partial class NoteWindow : Window
 
         InitializeComponent();
         _note.PropertyChanged += NoteOnPropertyChanged;
-        Closed += (_, _) => _note.PropertyChanged -= NoteOnPropertyChanged;
+        Closed += (_, _) =>
+        {
+            _note.PropertyChanged -= NoteOnPropertyChanged;
+            _saveTimer?.Stop();
+            _selectionTimer?.Stop();
+            _objectSaveTimer.Stop();
+            _dirtyObjects.Clear();
+            _objectViews.Clear();
+            _wiredImages.Clear();
+            _lineWidthCache.Clear();
+        };
 
         Width = Math.Max(MinWidth, note.Width);
         Height = Math.Max(MinHeight, note.Height);
@@ -437,6 +447,7 @@ public partial class NoteWindow : Window
     private void UpdateDocumentPageWidth()
     {
         if (!IsLoaded) return;
+        Diagnostics.DocWidth++;
 
         var viewportWidth = Editor.ViewportWidth > 1
             ? Editor.ViewportWidth
@@ -445,10 +456,14 @@ public partial class NoteWindow : Window
             ? Editor.ViewportHeight
             : Math.Max(100, Editor.ActualHeight - 20);
 
+        var layoutChanged = false;
         var desired = Math.Max(viewportWidth, MeasureDocumentWidth(viewportWidth));
         var width = Math.Min(MaxDocumentWidth, desired);
         if (Math.Abs(Editor.Document.PageWidth - width) > 2)
+        {
             Editor.Document.PageWidth = width;
+            layoutChanged = true;
+        }
 
         var objectBottom = 0.0;
         foreach (var item in _objects)
@@ -462,7 +477,10 @@ public partial class NoteWindow : Window
         // Keep the document auto-paginated. Setting PageHeight on an empty document
         // does not grow its scroll extent and can clip the page instead.
         if (!double.IsNaN(Editor.Document.PageHeight))
+        {
             Editor.Document.PageHeight = double.NaN;
+            layoutChanged = true;
+        }
 
         // Bottom page padding is part of the FlowDocument extent and gives the
         // RichTextBox a real area to scroll through.
@@ -470,15 +488,24 @@ public partial class NoteWindow : Window
         var bottomPadding = objectBottom > viewportHeight + 2
             ? Math.Max(0, Math.Min(12000, objectBottom - contentHeight))
             : 0;
-        Editor.Document.PagePadding = new Thickness(0, DocumentTopInset, 0, bottomPadding);
-        Editor.UpdateLayout();
+        if (Math.Abs(Editor.Document.PagePadding.Bottom - bottomPadding) > 1 ||
+            Math.Abs(Editor.Document.PagePadding.Top - DocumentTopInset) > 0.5)
+        {
+            Editor.Document.PagePadding = new Thickness(0, DocumentTopInset, 0, bottomPadding);
+            layoutChanged = true;
+        }
+
+        if (layoutChanged)
+            Editor.UpdateLayout();
 
         // Re-read after the page size changed: newly appeared scrollbars reduce the
         // viewport and must not be covered by the object layer.
         // ViewportWidth/Height can transiently be 0 during a scroll or resize;
         // assigning that would collapse the overlay and make the table vanish.
-        if (Editor.ViewportWidth > 1) ObjectLayer.Width = Editor.ViewportWidth;
-        if (Editor.ViewportHeight > 1) ObjectLayer.Height = Editor.ViewportHeight;
+        if (Editor.ViewportWidth > 1 && Math.Abs(ObjectLayer.Width - Editor.ViewportWidth) > 0.5)
+            ObjectLayer.Width = Editor.ViewportWidth;
+        if (Editor.ViewportHeight > 1 && Math.Abs(ObjectLayer.Height - Editor.ViewportHeight) > 0.5)
+            ObjectLayer.Height = Editor.ViewportHeight;
     }
 
     // Measuring every line with FormattedText runs on each keystroke. Paragraphs the
@@ -1457,6 +1484,7 @@ public partial class NoteWindow : Window
     }
 
     private bool _handlingTextChange;
+    private bool _textChangedPending;
     private bool _imeComposing;
     private bool _resetFormattingAfterEnter;
 
@@ -1484,6 +1512,7 @@ public partial class NoteWindow : Window
     private void Editor_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_loading || _handlingTextChange) return;
+        Diagnostics.TextChanged++;
 
         // WPF raises TextChanged while the text container may still be changing.
         // Reading the document (footer text, image enumeration) in that window can
@@ -1500,8 +1529,12 @@ public partial class NoteWindow : Window
             _handlingTextChange = false;
         }
 
+        if (_textChangedPending) return;
+        _textChangedPending = true;
+
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            _textChangedPending = false;
             if (_loading) return;
             try
             {

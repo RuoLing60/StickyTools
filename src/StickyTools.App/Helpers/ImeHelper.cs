@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using StickyTools.App.Services;
 
 namespace StickyTools.App.Helpers;
 
@@ -30,10 +32,27 @@ internal static class ImeHelper
 
     private const int WmImeStartComposition = 0x010D;
     private const int WmImeComposition = 0x010F;
-    private const int WmImeNotify = 0x0111;
+    private const int WmImeNotify = 0x0282;
+
+    private const int ImnOpenCandidate = 0x0005;
+    private const int ImnChangeCandidate = 0x0003;
+    private const int ImnSetCompositionPos = 0x000C;
 
     private const int NiCompositionStr = 0x0015;
     private const int CpsCancel = 0x0004;
+
+    private sealed class HookState
+    {
+        public HwndSource? Source;
+        public HwndSourceHook? Hook;
+        public bool PinPending;
+        public bool Pinning;
+        public bool Closed;
+        public int LastX = int.MinValue;
+        public int LastY = int.MinValue;
+    }
+
+    private static readonly ConditionalWeakTable<Window, HookState> States = new();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePoint
@@ -122,43 +141,92 @@ internal static class ImeHelper
     {
         if (handle == IntPtr.Zero) return;
 
+        var state = States.GetOrCreateValue(owner);
+        if (state.Hook is not null || state.Closed) return;
+
         var source = HwndSource.FromHwnd(handle);
         if (source is null) return;
 
-        source.AddHook((IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+        HwndSourceHook hook = (IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
         {
+            if (state.Closed || state.Pinning) return IntPtr.Zero;
+
             switch (msg)
             {
                 case WmImeStartComposition:
+                    Diagnostics.ImeHook++;
                     // 輸入法剛要開組字視窗：先立刻釘一次，搶在 WPF 定位之前。
                     PinToFocused(owner);
-                    PostPin(owner);
+                    PostPin(owner, state);
                     break;
 
                 case WmImeComposition:
-                case WmImeNotify:
-                    // 組字內容／選字視窗變動時再補一次。
-                    PostPin(owner);
+                    Diagnostics.ImeHook++;
+                    PostPin(owner, state);
                     break;
+
+                case WmImeNotify:
+                {
+                    var command = (int)wParam.ToInt64();
+                    // 只回應候選字窗開啟／變動或組字位置查詢。
+                    // 忽略 IMN_SETCANDIDATEPOS 等由我們自己呼叫 ImmSet* 觸發的訊息，
+                    // 避免形成 WM_IME_NOTIFY 自我回授的無限迴圈。
+                    if (command is ImnOpenCandidate or ImnChangeCandidate or ImnSetCompositionPos)
+                    {
+                        Diagnostics.ImeHook++;
+                        PostPin(owner, state);
+                    }
+                    break;
+                }
             }
 
             return IntPtr.Zero;
-        });
+        };
+
+        state.Source = source;
+        state.Hook = hook;
+        source.AddHook(hook);
+
+        owner.Closed += (_, _) =>
+        {
+            state.Closed = true;
+            state.PinPending = false;
+            try
+            {
+                if (state.Source is not null && state.Hook is not null)
+                    state.Source.RemoveHook(state.Hook);
+            }
+            catch
+            {
+                // 關閉時忽略移除失敗。
+            }
+            state.Source = null;
+            state.Hook = null;
+        };
     }
 
     /// <summary>
-    /// 以較低的優先權再釘一次。WPF 的文字編輯器會在訊息處理過程中自己設定
-    /// 組字視窗位置（而且常常是錯的），所以要排在它後面才不會被蓋掉。
+    /// 以較低的優先權再釘一次，並用旗標合併重複排程，避免塞爆 Dispatcher。
+    /// WPF 的文字編輯器會在訊息處理過程中自己設定組字視窗位置（而且常常是錯的），
+    /// 所以要排在它後面才不會被蓋掉。
     /// </summary>
-    private static void PostPin(Window owner)
+    private static void PostPin(Window owner, HookState state)
     {
+        if (state.Closed || state.PinPending) return;
+        state.PinPending = true;
+
         try
         {
-            owner.Dispatcher.BeginInvoke(new Action(() => PinToFocused(owner)),
-                DispatcherPriority.Background);
+            owner.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                state.PinPending = false;
+                if (state.Closed) return;
+                PinToFocused(owner);
+            }), DispatcherPriority.Background);
         }
         catch
         {
+            state.PinPending = false;
             // 視窗關閉中就忽略。
         }
     }
@@ -168,11 +236,14 @@ internal static class ImeHelper
     {
         if (owner is null) return;
 
+        var state = States.GetOrCreateValue(owner);
+        if (state.Closed || state.Pinning) return;
+
         try
         {
             var target = FindFocusedTextBox(owner);
             if (target is null || !target.IsKeyboardFocusWithin) return;
-            Pin(owner, target);
+            Pin(owner, target, state);
         }
         catch
         {
@@ -185,9 +256,12 @@ internal static class ImeHelper
     {
         if (owner is null || editor is null || !editor.IsKeyboardFocusWithin) return;
 
+        var state = States.GetOrCreateValue(owner);
+        if (state.Closed || state.Pinning) return;
+
         try
         {
-            Pin(owner, editor);
+            Pin(owner, editor, state);
         }
         catch
         {
@@ -243,7 +317,7 @@ internal static class ImeHelper
         return null;
     }
 
-    private static void Pin(Window owner, TextBoxBase editor)
+    private static void Pin(Window owner, TextBoxBase editor, HookState state)
     {
         var handle = new WindowInteropHelper(owner).Handle;
         if (handle == IntPtr.Zero) return;
@@ -258,11 +332,16 @@ internal static class ImeHelper
             Y = (int)Math.Round(screen.Y)
         };
 
+        // 游標座標沒變就不要重複呼叫 ImmSet*，降低輸入法重新排版與訊息回授。
+        if (point.X == state.LastX && point.Y == state.LastY) return;
+
         var himc = ImmGetContext(handle);
         if (himc == IntPtr.Zero) return;
 
+        state.Pinning = true;
         try
         {
+            Diagnostics.ImePin++;
             var composition = new CompositionForm
             {
                 Style = CfsPoint,
@@ -276,9 +355,13 @@ internal static class ImeHelper
                 CurrentPos = point
             };
             ImmSetCandidateWindow(himc, ref candidate);
+
+            state.LastX = point.X;
+            state.LastY = point.Y;
         }
         finally
         {
+            state.Pinning = false;
             ImmReleaseContext(handle, himc);
         }
     }
